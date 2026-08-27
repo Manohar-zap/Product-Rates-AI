@@ -93,6 +93,9 @@ Rules:
         text = text.replace("```json", "").replace("```", "").strip()
         result = json.loads(text)
 
+        from analyzer import calculate_deterministic_score
+        result["overall_rating"] = calculate_deterministic_score(result)
+
         if not result.get("brand") or result.get("brand") == "Unknown":
             if brand:
                 result["brand"] = brand

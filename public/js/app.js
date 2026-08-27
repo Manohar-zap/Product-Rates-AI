@@ -23,7 +23,7 @@ const State = {
 // ROUTER
 // ─────────────────────────────────────────────────────────────
 const Router = {
-  pages: ['home', 'search', 'analysis', 'history', 'settings'],
+  pages: ['home', 'analysis', 'history', 'profile', 'settings'],
 
   go(page, subPage = null) {
     // hide all pages
@@ -36,6 +36,10 @@ const Router = {
     });
 
     State.currentPage = page;
+
+    if (page === 'profile') {
+      ProfilePage.render();
+    }
 
     if (page === 'explore') {
       // Hide all pages, show the explore subpage
@@ -2005,14 +2009,52 @@ const SkinProfileUI = {
   },
 
   save() {
-    const activeType = document.querySelector('#skin-type-pills .pill-btn.active')?.dataset.value || 'sensitive';
-    const activeConcern = document.querySelector('#skin-concern-pills .pill-btn.active')?.dataset.value || 'acne';
+    const activeType = document.querySelector('#profile-skin-type-grid .profile-type-card.active')?.dataset.value
+      || document.querySelector('#skin-type-pills .pill-btn.active')?.dataset.value
+      || 'sensitive';
+    const activeConcern = document.querySelector('#profile-concern-grid .profile-type-card.active')?.dataset.value
+      || document.querySelector('#skin-concern-pills .pill-btn.active')?.dataset.value
+      || 'acne';
     const profile = { skinType: activeType, concern: activeConcern };
     Storage.saveSkinProfile(profile);
     Toast.show('Skin Profile updated ✓');
     if (State.currentPage === 'analysis') {
       Pages.renderOverview();
     }
+  }
+};
+
+const ProfilePage = {
+  render() {
+    const profile = Storage.getSkinProfile();
+    this.selectType(profile.skinType || 'sensitive', false);
+    this.selectConcern(profile.concern || 'acne', false);
+  },
+
+  selectType(type, save = true) {
+    const grid = document.getElementById('profile-skin-type-grid');
+    if (grid) {
+      grid.querySelectorAll('.profile-type-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.value === type);
+      });
+    }
+    SkinProfileUI.selectType(type, false);
+    if (save) this.save();
+  },
+
+  selectConcern(concern, save = true) {
+    const grid = document.getElementById('profile-concern-grid');
+    if (grid) {
+      grid.querySelectorAll('.profile-type-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.value === concern);
+      });
+    }
+    SkinProfileUI.selectConcern(concern, false);
+    if (save) this.save();
+  },
+
+  save() {
+    SkinProfileUI.save();
   }
 };
 

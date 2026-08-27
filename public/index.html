@@ -137,7 +137,7 @@
         <div class="hero-eyebrow">🌿 AI-Powered Skincare</div>
         <div class="hero-title">Scan. Analyze.<br>Choose Better<br>for your skin.</div>
         <div class="hero-actions">
-          <button class="hero-action-btn" id="home-scan-btn" onclick="UploadModal.open()">
+          <button class="hero-action-btn" id="home-scan-btn" onclick="UploadModal.open()" style="flex:1">
             <div class="hb-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                 stroke-linecap="round" stroke-linejoin="round">
@@ -147,17 +147,6 @@
             </div>
             <div class="hb-title">Scan Product</div>
             <div class="hb-sub">Use camera to scan product</div>
-          </button>
-          <button class="hero-action-btn" onclick="Router.go('search')">
-            <div class="hb-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </div>
-            <div class="hb-title">Search Product</div>
-            <div class="hb-sub">Search by product name or brand</div>
           </button>
         </div>
       </div>
@@ -228,56 +217,315 @@
 
 
     <!-- ═══════════════════════════════════════════
-       PAGE: SEARCH
+       PAGE: SKIN PROFILE
   ═══════════════════════════════════════════ -->
-    <div id="page-search" class="page">
+    <div id="page-profile" class="page">
       <div class="app-bar">
-        <div class="bar-title">Search Product</div>
+        <div class="bar-title">Personal Skin Profile</div>
       </div>
-      <div class="search-page-inner">
 
-        <!-- Search bar -->
-        <form id="search-form" onsubmit="SearchPage.submit(event)"
-          style="display:flex;gap:8px;align-items:center;margin-bottom:var(--sp-4)">
-          <div class="search-page-bar" style="flex:1;margin:0">
-            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input type="text" id="search-input" placeholder="Search by product name or brand…" autocomplete="off" />
+      <div style="padding:var(--sp-4) var(--sp-5) var(--sp-8);flex:1;overflow-y:auto">
+
+        <!-- Skin Type Section -->
+        <div style="margin-bottom:var(--sp-6)">
+          <div style="font-size:var(--fs-sm);font-weight:800;color:var(--clr-text-primary);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:var(--sp-2)">
+            1. Select Your Skin Type
           </div>
-          <button type="submit" class="btn btn-primary" style="flex-shrink:0;height:48px;padding:0 16px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          </button>
-        </form>
+          <div style="font-size:var(--fs-xs);color:var(--clr-text-secondary);margin-bottom:var(--sp-4)">
+            Tap your primary skin type below to customize AI compatibility ratings and ingredient safety alerts
+          </div>
 
-        <!-- Search results container -->
-        <div id="search-results" style="display:none"></div>
+          <div class="profile-card-grid" id="profile-skin-type-grid">
 
-        <!-- Upload CTA (shown when no search) -->
-        <div id="search-upload-cta" class="card" style="text-align:center;padding:var(--sp-8) var(--sp-5)">
-          <div style="font-size:48px;margin-bottom:var(--sp-3)">📸</div>
-          <div style="font-size:var(--fs-md);font-weight:700;color:var(--clr-text-primary);margin-bottom:var(--sp-2)">
-            Scan a Product Image</div>
-          <div style="font-size:var(--fs-sm);color:var(--clr-text-secondary);margin-bottom:var(--sp-5)">Upload a photo
-            of your product for an instant AI analysis</div>
-          <button class="btn btn-primary" onclick="UploadModal.open()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-              <circle cx="12" cy="13" r="4" />
-            </svg>
-            Scan Product
-          </button>
+            <div class="profile-type-card active" data-value="sensitive" onclick="ProfilePage.selectType('sensitive')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <rect x="35" y="32" width="30" height="5" rx="2" fill="#FCA5A5" fill-opacity="0.8"/>
+                    <ellipse cx="36" cy="54" rx="8" ry="4" fill="#FCA5A5" fill-opacity="0.8"/>
+                    <ellipse cx="64" cy="54" rx="8" ry="4" fill="#FCA5A5" fill-opacity="0.8"/>
+                    <ellipse cx="50" cy="68" rx="5" ry="2.5" fill="#FCA5A5" fill-opacity="0.8"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Sensitive Skin</span>
+                  <div style="font-size:10px;font-weight:700;color:#EF4444;margin-top:2px">SENSITIVE</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Easily turns red, stings, or burns. Reacts quickly to fragrances, harsh acids, or synthetic chemicals.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="oily" onclick="ProfilePage.selectType('oily')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M29 48C29 36 37 28 50 28C63 28 71 36 71 48C71 60 63 73 50 73C37 73 29 60 29 48Z" fill="#FDE047" fill-opacity="0.6"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <circle cx="35" cy="44" r="2.5" fill="#FFFFFF"/>
+                    <circle cx="65" cy="44" r="2.5" fill="#FFFFFF"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Oily Skin</span>
+                  <div style="font-size:10px;font-weight:700;color:#EAB308;margin-top:2px">OILY SHINE</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Noticeable shine throughout the day, enlarged visible pores, prone to excess sebum and blackheads.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="dry" onclick="ProfilePage.selectType('dry')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Dry Flake Lines -->
+                    <path d="M33 54L38 58L36 62 M38 58L42 56" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M62 55L66 59L64 63" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Dry Skin</span>
+                  <div style="font-size:10px;font-weight:700;color:#D97706;margin-top:2px">DRY / FLAKY</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Feels tight, flaky, or rough. Craves deep moisture, ceramides, and rich barrier-repair creams.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="combination" onclick="ProfilePage.selectType('combination')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <!-- T-Zone Highlight -->
+                    <path d="M33 36H67V42H55V59H45V42H33V36Z" fill="#FDE047" fill-opacity="0.7" stroke="#CA8A04" stroke-width="1.5" stroke-dasharray="2 2"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Combination Skin</span>
+                  <div style="font-size:10px;font-weight:700;color:#CA8A04;margin-top:2px">OILY T-ZONE</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Oily T-Zone (forehead, nose, and chin) combined with dry or normal cheeks and jawline.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="normal" onclick="ProfilePage.selectType('normal')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Normal Skin</span>
+                  <div style="font-size:10px;font-weight:700;color:#16A34A;margin-top:2px">BALANCED</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Well-balanced moisture and oil levels. Not overly oily or dry, with smooth texture.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="acne_prone" onclick="ProfilePage.selectType('acne_prone')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Pimples / Blemish Dots -->
+                    <circle cx="35" cy="52" r="2.5" fill="#EF4444"/>
+                    <circle cx="38" cy="58" r="2" fill="#EF4444"/>
+                    <circle cx="63" cy="50" r="2.5" fill="#EF4444"/>
+                    <circle cx="60" cy="56" r="2" fill="#EF4444"/>
+                    <circle cx="48" cy="35" r="2" fill="#EF4444"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Acne Prone Skin</span>
+                  <div style="font-size:10px;font-weight:700;color:#DC2626;margin-top:2px">ACNE & BLEMISHES</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Frequent clogged pores, active breakouts, pimples, or post-acne marks needing non-comedogenic formulas.</div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Primary Concern Section -->
+        <div>
+          <div style="font-size:var(--fs-sm);font-weight:800;color:var(--clr-text-primary);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:var(--sp-2)">
+            2. Primary Skin Concern
+          </div>
+          <div style="font-size:var(--fs-xs);color:var(--clr-text-secondary);margin-bottom:var(--sp-4)">
+            Select your main goal to receive targeted hero ingredient recommendations
+          </div>
+
+          <div class="profile-card-grid" id="profile-concern-grid">
+
+            <div class="profile-type-card active" data-value="acne" onclick="ProfilePage.selectConcern('acne')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Target blemish circles -->
+                    <circle cx="35" cy="52" r="3" fill="#EF4444"/>
+                    <circle cx="38" cy="58" r="2.5" fill="#EF4444"/>
+                    <circle cx="63" cy="50" r="3" fill="#EF4444"/>
+                    <circle cx="60" cy="56" r="2.5" fill="#EF4444"/>
+                    <circle cx="48" cy="35" r="2.5" fill="#EF4444"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Acne & Breakouts</span>
+                  <div style="font-size:10px;font-weight:700;color:#DC2626;margin-top:2px">CLEAR BREAKOUTS</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Targeting pimples, whiteheads, blackheads, and clearing clogged pores.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="hyperpigmentation" onclick="ProfilePage.selectConcern('hyperpigmentation')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Pigmentation spots -->
+                    <ellipse cx="36" cy="54" rx="4" ry="3" fill="#B45309" fill-opacity="0.8"/>
+                    <ellipse cx="62" cy="52" rx="5" ry="3" fill="#B45309" fill-opacity="0.8"/>
+                    <ellipse cx="58" cy="58" rx="3" ry="2" fill="#B45309" fill-opacity="0.8"/>
+                    <ellipse cx="48" cy="34" rx="4" ry="2.5" fill="#B45309" fill-opacity="0.8"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Dark Spots & Pigmentation</span>
+                  <div style="font-size:10px;font-weight:700;color:#B45309;margin-top:2px">EVEN COMPLEXION</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Fading sun spots, melasma, and post-acne dark marks for an even complexion.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="redness" onclick="ProfilePage.selectConcern('redness')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Flushed Redness -->
+                    <ellipse cx="36" cy="54" rx="8" ry="5" fill="#FCA5A5" fill-opacity="0.85"/>
+                    <ellipse cx="64" cy="54" rx="8" ry="5" fill="#FCA5A5" fill-opacity="0.85"/>
+                    <path d="M46 51H54V58H46V51Z" fill="#FCA5A5" fill-opacity="0.75"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Redness & Rosacea</span>
+                  <div style="font-size:10px;font-weight:700;color:#E11D48;margin-top:2px">SOOTHE REDNESS</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Calming irritated, flushed, or sensitive barrier skin with soothing ingredients.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="dryness" onclick="ProfilePage.selectConcern('dryness')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Moisture Drop -->
+                    <path d="M50 32C50 32 44 38 44 42C44 45.3 46.7 48 50 48C53.3 48 56 45.3 56 42C56 38 50 32 50 32Z" fill="#3B82F6" fill-opacity="0.8"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Dryness & Barrier Repair</span>
+                  <div style="font-size:10px;font-weight:700;color:#2563EB;margin-top:2px">DEEP HYDRATION</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Restoring skin moisture barrier, preventing transepidermal water loss.</div>
+            </div>
+
+            <div class="profile-type-card" data-value="aging" onclick="ProfilePage.selectConcern('aging')">
+              <div class="profile-card-header">
+                <span class="profile-card-icon">
+                  <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+                    <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+                    <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Fine Expression Lines -->
+                    <path d="M35 44C37 42 41 42 43 44" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M57 44C59 42 63 42 65 44" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M42 34H58 M44 31H56" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+                    <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+                    <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="profile-card-title">Fine Lines & Anti-Aging</span>
+                  <div style="font-size:10px;font-weight:700;color:#7C3AED;margin-top:2px">SMOOTH LINES</div>
+                </div>
+              </div>
+              <div class="profile-card-desc">Boosting elasticity, collagen, and smoothing early fine lines or wrinkles.</div>
+            </div>
+
+          </div>
         </div>
 
       </div>
-    </div><!-- /page-search -->
+    </div><!-- /page-profile -->
 
 
     <!-- ═══════════════════════════════════════════
@@ -473,33 +721,6 @@
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">Personal Skin Profile</div>
-        <div style="background:var(--clr-surface-2);border-radius:var(--r-lg);padding:var(--sp-4);border:1px solid var(--clr-border-soft)">
-          <div style="margin-bottom:var(--sp-4)">
-            <label style="font-size:var(--fs-xs);font-weight:700;color:var(--clr-text-secondary);text-transform:uppercase;letter-spacing:0.5px">Select Your Skin Type</label>
-            <div class="pill-grid" id="skin-type-pills" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-              <button type="button" class="pill-btn active" data-value="sensitive" onclick="SkinProfileUI.selectType('sensitive')">🌸 Sensitive</button>
-              <button type="button" class="pill-btn" data-value="oily" onclick="SkinProfileUI.selectType('oily')">💧 Oily</button>
-              <button type="button" class="pill-btn" data-value="dry" onclick="SkinProfileUI.selectType('dry')">🌵 Dry</button>
-              <button type="button" class="pill-btn" data-value="combination" onclick="SkinProfileUI.selectType('combination')">⚖️ Combination</button>
-              <button type="button" class="pill-btn" data-value="normal" onclick="SkinProfileUI.selectType('normal')">✨ Normal</button>
-              <button type="button" class="pill-btn" data-value="acne_prone" onclick="SkinProfileUI.selectType('acne_prone')">🩹 Acne Prone</button>
-            </div>
-          </div>
-          <div>
-            <label style="font-size:var(--fs-xs);font-weight:700;color:var(--clr-text-secondary);text-transform:uppercase;letter-spacing:0.5px">Primary Concern</label>
-            <div class="pill-grid" id="skin-concern-pills" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-              <button type="button" class="pill-btn active" data-value="acne" onclick="SkinProfileUI.selectConcern('acne')">🎯 Acne & Breakouts</button>
-              <button type="button" class="pill-btn" data-value="hyperpigmentation" onclick="SkinProfileUI.selectConcern('hyperpigmentation')">🌟 Dark Spots</button>
-              <button type="button" class="pill-btn" data-value="redness" onclick="SkinProfileUI.selectConcern('redness')">🌹 Redness</button>
-              <button type="button" class="pill-btn" data-value="dryness" onclick="SkinProfileUI.selectConcern('dryness')">💧 Dryness</button>
-              <button type="button" class="pill-btn" data-value="aging" onclick="SkinProfileUI.selectConcern('aging')">⏳ Anti-Aging</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="settings-section">
         <div class="settings-section-title">Appearance</div>
         <div class="settings-list">
           <div class="settings-item">
@@ -606,13 +827,12 @@
         <div class="nav-dot"></div>
       </div>
 
-      <div class="nav-item" data-page="search" role="button" tabindex="0" aria-label="Search">
+      <div class="nav-item" data-page="profile" role="button" tabindex="0" aria-label="Skin Profile">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
         </svg>
-        <span>Search</span>
+        <span>Skin Profile</span>
         <div class="nav-dot"></div>
       </div>
 

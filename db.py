@@ -97,9 +97,13 @@ def generate_normalized_key(brand: str, product_name: str) -> str:
     Generates canonical lookup key:
     "Cetaphil", "Gentle Skin Cleanser 118 ML" -> "cetaphil:gentle_skin_cleanser"
     Preserves meaningful variants (SPF 50, Vitamin C, 2% Salicylic Acid, etc.).
+    Strips trailing ellipses and truncated dots (... / …).
     """
     clean_b = (brand or "").strip().lower()
     clean_p = (product_name or "").strip()
+
+    # Strip trailing ellipses / dots / incomplete words
+    clean_p = re.sub(r'[\.\s\…]+$', '', clean_p)
 
     if clean_b == "unknown":
         clean_b = ""
@@ -134,6 +138,10 @@ def generate_normalized_name(brand: str, product_name: str) -> str:
     """
     clean_b = (brand or "").strip().lower()
     clean_p = (product_name or "").strip().lower()
+
+    # Strip trailing ellipses / dots
+    clean_p = re.sub(r'[\.\s\…]+$', '', clean_p)
+
     if clean_b == "unknown":
         clean_b = ""
 
@@ -151,8 +159,8 @@ def generate_normalized_name(brand: str, product_name: str) -> str:
 def find_product_in_db(brand: str, product_name: str) -> Optional[Dict[str, Any]]:
     """
     Searches Supabase or local SQLite for an existing product using prioritized matching:
-    1. Exact canonical key (e.g. "cetaphil:gentle_skin_cleanser")
-    2. Normalized full name (e.g. "cetaphil gentle skin cleanser")
+    1. Exact or prefix canonical key (e.g. "streaxprofessional:vitariche_gloss_hair_ser")
+    2. Normalized full name
     3. Safe brand equality + product name prefix match
     """
     if not product_name or (brand and brand.lower() == "unknown") or product_name.lower() == "unknown":
@@ -165,15 +173,15 @@ def find_product_in_db(brand: str, product_name: str) -> Optional[Dict[str, Any]
 
     if client:
         try:
-            # Match 1: Exact canonical key
-            res = client.table("products").select("*").eq("normalized_key", canonical_key).limit(1).execute()
+            # Match 1: Exact or prefix canonical key
+            res = client.table("products").select("*").ilike("normalized_key", f"{canonical_key}%").limit(1).execute()
             if res.data and len(res.data) > 0:
                 item = res.data[0]
                 _increment_scan_count_async(item["id"], item.get("scan_count", 1))
                 return item.get("analysis_json") or item
 
             # Match 2: Normalized full name
-            res = client.table("products").select("*").eq("normalized_name", normalized_name).limit(1).execute()
+            res = client.table("products").select("*").ilike("normalized_name", f"{normalized_name}%").limit(1).execute()
             if res.data and len(res.data) > 0:
                 item = res.data[0]
                 _increment_scan_count_async(item["id"], item.get("scan_count", 1))
@@ -184,7 +192,7 @@ def find_product_in_db(brand: str, product_name: str) -> Optional[Dict[str, Any]
             if clean_b:
                 res = client.table("products").select("*").ilike("brand", clean_b).limit(10).execute()
                 if res.data:
-                    clean_p = product_name.strip().lower()
+                    clean_p = re.sub(r'[\.\s\…]+$', '', product_name.strip().lower())
                     for record in res.data:
                         rec_p = str(record.get("product_name", "")).strip().lower()
                         if rec_p == clean_p or (len(clean_p) > 5 and (clean_p in rec_p or rec_p in clean_p)):
@@ -199,8 +207,14 @@ def find_product_in_db(brand: str, product_name: str) -> Optional[Dict[str, Any]
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
 
-        # Match 1: Exact canonical key
-        cursor.execute("SELECT * FROM products WHERE normalized_key = ? LIMIT 1", (canonical_key,))
+        # Match 1: Exact or prefix canonical key (e.g. "streaxprofessional:vitariche_gloss_hair_ser%")
+        cursor.execute("""
+            SELECT * FROM products
+            WHERE normalized_key = ?
+               OR normalized_key LIKE ?
+               OR ? LIKE (normalized_key || '%')
+            LIMIT 1
+        """, (canonical_key, f"{canonical_key}%", canonical_key))
         row = cursor.fetchone()
         if row:
             rec = dict(row)
@@ -208,8 +222,14 @@ def find_product_in_db(brand: str, product_name: str) -> Optional[Dict[str, Any]
             conn.close()
             return json.loads(rec["analysis_json"])
 
-        # Match 2: Normalized full name
-        cursor.execute("SELECT * FROM products WHERE normalized_name = ? LIMIT 1", (normalized_name,))
+        # Match 2: Normalized full name prefix
+        cursor.execute("""
+            SELECT * FROM products
+            WHERE normalized_name = ?
+               OR normalized_name LIKE ?
+               OR ? LIKE (normalized_name || '%')
+            LIMIT 1
+        """, (normalized_name, f"{normalized_name}%", normalized_name))
         row = cursor.fetchone()
         if row:
             rec = dict(row)
@@ -222,7 +242,7 @@ def find_product_in_db(brand: str, product_name: str) -> Optional[Dict[str, Any]
         if clean_b:
             cursor.execute("SELECT * FROM products WHERE LOWER(brand) = ? LIMIT 10", (clean_b,))
             rows = cursor.fetchall()
-            clean_p = product_name.strip().lower()
+            clean_p = re.sub(r'[\.\s\…]+$', '', product_name.strip().lower())
             for r in rows:
                 rec = dict(r)
                 rec_p = str(rec.get("product_name", "")).strip().lower()

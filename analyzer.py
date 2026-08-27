@@ -32,11 +32,53 @@ SERPAPI_KEYS = get_api_keys("SERPAPI_KEY")
 FALLBACK_MODELS = [
     "models/gemini-3.1-flash-lite",
     "models/gemini-3-flash-preview",
-    "models/gemini-2.5-flash-lite",
-    "models/gemini-2.5-flash",
     "models/gemini-2.0-flash-lite",
     "models/gemini-2.0-flash",
 ]
+
+def calculate_deterministic_score(result: dict) -> float:
+    """
+    Computes an objective, reproducible rating score (0.0 - 10.0 scale)
+    based on ingredient benefits, flags, and warnings.
+    """
+    if not isinstance(result, dict):
+        return 7.0
+
+    base_score = 75.0
+
+    ingredients = result.get("ingredients", [])
+    if isinstance(ingredients, list):
+        for ing in ingredients:
+            if isinstance(ing, dict):
+                status = str(ing.get("good_or_bad", "")).lower()
+                if status == "good":
+                    base_score += 3.0
+                elif "caution" in status or "avoid" in status or "bad" in status:
+                    base_score -= 10.0
+
+    hero = result.get("hero_ingredients", [])
+    if isinstance(hero, list):
+        base_score += min(len(hero) * 2.5, 10.0)
+
+    watch = result.get("ingredients_to_watch", [])
+    if isinstance(watch, list):
+        base_score -= len(watch) * 8.0
+
+    contains = result.get("contains", {})
+    if isinstance(contains, dict):
+        if contains.get("parabens"):
+            base_score -= 15.0
+        if contains.get("sulfates"):
+            base_score -= 10.0
+        if contains.get("drying_alcohol"):
+            base_score -= 12.0
+        if contains.get("mineral_oil"):
+            base_score -= 5.0
+        if contains.get("fragrance"):
+            base_score -= 5.0
+
+    clamped = max(15.0, min(98.0, base_score))
+    return round(clamped / 10.0, 1)
 
 def _should_try_next(err: Exception) -> bool:
     """Returns True if we should skip to the next model/key (quota exhausted, model unavailable)."""
@@ -77,7 +119,8 @@ def _generate_with_fallback(prompt, image_or_contents):
                     
                 response = client.models.generate_content(
                     model=model,
-                    contents=contents
+                    contents=contents,
+                    config=genai.types.GenerateContentConfig(temperature=0.0)
                 )
                 
                 text = response.text.strip()
@@ -365,6 +408,9 @@ Rules:
     try:
         result = json.loads(text3)
         print(f"[analyzer] Success with final model: {final_model}")
+
+        # Recompute overall_rating deterministically based on ingredient breakdown
+        result["overall_rating"] = calculate_deterministic_score(result)
 
         # Ensure brand and product_name are assigned if missing in result
         if not result.get("brand") or result.get("brand") == "Unknown":

@@ -174,5 +174,37 @@ class TestDBCacheAndMatching(unittest.TestCase):
         self.assertEqual(data.get("product_name"), "Hydro Boost Water Gel")
 
 
+    def test_truncated_name_cache_matching(self):
+        """Test that truncated name Vitariche Gloss Hair Ser... matches stored Vitariche Gloss Hair Serum."""
+        sample = {
+            "brand": "Streax Professional",
+            "product_name": "Vitariche Gloss Hair Serum",
+            "overall_rating": 8.0,
+            "buy_recommendation": "Yes",
+            "quick_summary": "Gloss serum."
+        }
+        save_product_to_db(sample)
+
+        # Query with truncated name and trailing dots
+        cached = find_product_in_db("Streax Professional", "Vitariche Gloss Hair Ser...")
+        self.assertIsNotNone(cached)
+        self.assertEqual(cached.get("product_name"), "Vitariche Gloss Hair Serum")
+
+    def test_deterministic_rating_consistency(self):
+        """Test that calculate_deterministic_score returns identical score for identical inputs."""
+        sample = {
+            "ingredients": [
+                {"name": "Argan Oil", "good_or_bad": "Good"},
+                {"name": "Vitamin E", "good_or_bad": "Good"}
+            ],
+            "hero_ingredients": [{"name": "Argan Oil"}],
+            "contains": {"fragrance": True, "parabens": False}
+        }
+        score1 = analyzer.calculate_deterministic_score(sample)
+        score2 = analyzer.calculate_deterministic_score(sample)
+        self.assertEqual(score1, score2)
+        self.assertEqual(score1, 7.8)
+
+
 if __name__ == "__main__":
     unittest.main()

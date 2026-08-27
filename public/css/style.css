@@ -1223,6 +1223,62 @@ svg { flex-shrink: 0; }
   box-shadow: 0 2px 8px rgba(45, 106, 79, 0.25);
 }
 
+/* Visual Skin Profile Cards */
+.profile-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-3);
+}
+
+.profile-type-card {
+  background: var(--clr-surface-1);
+  border: 2px solid var(--clr-border-soft);
+  border-radius: var(--r-lg);
+  padding: var(--sp-4);
+  cursor: pointer;
+  transition: all var(--dur-fast) var(--ease-smooth);
+}
+
+.profile-type-card:hover {
+  border-color: var(--clr-primary-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-type-card.active {
+  border-color: var(--clr-primary);
+  background: var(--clr-surface-2);
+  box-shadow: 0 4px 12px rgba(45, 106, 79, 0.15);
+}
+
+.profile-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.profile-card-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.profile-card-title {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--clr-text-primary);
+}
+
+.profile-card-desc {
+  font-size: var(--fs-xs);
+  color: var(--clr-text-secondary);
+  line-height: 1.5;
+}
+  color: #ffffff;
+  border-color: var(--clr-primary);
+  box-shadow: 0 2px 8px rgba(45, 106, 79, 0.25);
+}
+
 /* ══════════════════════════════════════
    12. INGREDIENT DETAIL PAGE
 ══════════════════════════════════════ */
