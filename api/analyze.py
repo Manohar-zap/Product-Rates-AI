@@ -34,10 +34,12 @@ def analyze():
 
     try:
         image_bytes = file.read()
+        print(f"[api/analyze] Vercel function processing image request: '{file.filename}' ({len(image_bytes)} bytes)")
         result = analyze_product(image_bytes)
         return jsonify(result), 200
 
     except Exception as e:
+        print(f"[api/analyze] Error analyzing product image: {e}")
         return jsonify({"error": str(e)}), 500
 
 

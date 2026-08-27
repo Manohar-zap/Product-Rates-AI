@@ -4,3 +4,7 @@ Pillow
 google-genai
 python-dotenv
 requests
+opencv-python-headless
+numpy
+pytesseract
+supabase

@@ -7,6 +7,9 @@ from google import genai
 from dotenv import load_dotenv
 from PIL import Image
 
+from image_processor import process_product_image
+from db import find_product_in_db, save_product_to_db
+
 # Load .env file
 load_dotenv()
 
@@ -169,49 +172,113 @@ def search_serpapi(query):
     return ""
 
 def analyze_product(image_bytes):
-    image = Image.open(io.BytesIO(image_bytes))
+    # ─────────────────────────────────────────
+    # STEP 1: Preprocessing, OCR, & Product ID
+    # ─────────────────────────────────────────
+    proc_res = process_product_image(image_bytes)
+
+    ocr_available = proc_res["ocr_available"]
+    image_size = proc_res["image_size"]
+    image_quality = proc_res["image_quality"]
+    raw_ocr_text = proc_res.get("raw_ocr_text", "")
+    extracted_brand = proc_res["extracted_brand"]
+    extracted_product = proc_res["extracted_product"]
+    conf_score = proc_res["confidence_score"]
+    conf_level = proc_res["confidence_level"]
+    best_variant_image = proc_res["best_variant_image"]
+
+    print("==================================================")
+    print(f"[analyzer] IMAGE SIZE: {image_size}")
+    print(f"[analyzer] IMAGE QUALITY: {image_quality}")
+    print(f"[analyzer] OCR AVAILABLE: {ocr_available}")
+    if raw_ocr_text:
+        preview_ocr = raw_ocr_text[:300].replace('\n', ' ')
+        print(f"[analyzer] OCR RAW TEXT PREVIEW: {preview_ocr}...")
+    print(f"[analyzer] EXTRACTED BRAND: {extracted_brand}")
+    print(f"[analyzer] EXTRACTED PRODUCT: {extracted_product}")
+    print(f"[analyzer] IDENTIFICATION CONFIDENCE: {conf_score} ({conf_level})")
+
+    brand = extracted_brand
+    product_name = extracted_product
+    gemini_fallback_used = False
+
+    # Check if Gemini Vision Fallback is required
+    needs_fallback = (
+        not ocr_available
+        or conf_level in ["LOW", "MEDIUM"]
+        or brand == "Unknown"
+        or product_name in ["", "Unknown"]
+    )
+
+    if needs_fallback:
+        gemini_fallback_used = True
+        print("[analyzer] GEMINI FALLBACK USED: YES (OCR low/medium confidence or brand/name unknown)")
+
+        fallback_prompt = f"""
+Look at this product label image and identify its brand and exact product name.
+{f'Raw OCR text candidates extracted from image:\\n{raw_ocr_text}\\n' if raw_ocr_text else ''}
+
+Rules:
+1. Identify ONLY the actual brand name and product title (e.g. brand: "Cetaphil", product_name: "Gentle Skin Cleanser").
+2. DO NOT include ingredients (e.g. Water, Cetyl Alcohol), volume/weight (e.g. 118ml, 4 fl oz), directions, warnings, skin types ("for normal to dry skin"), or addresses in the product_name.
+3. Retain active ingredient descriptors if part of the product title (e.g. "SPF 50", "Vitamin C", "2% Salicylic Acid").
+4. If the product label is unreadable, completely blurry, or does not show a skincare/cosmetic product, return brand: "Unknown", product_name: "Unknown". DO NOT invent a product name.
+5. Return ONLY a valid JSON object with this exact format:
+{{
+    "brand": "Brand name or 'Unknown'",
+    "product_name": "Product title or 'Unknown'",
+    "category": "Category name",
+    "confidence": 0.85,
+    "evidence": "Short reason"
+}}
+"""
+        try:
+            text1, _ = _generate_with_fallback(fallback_prompt, best_variant_image)
+            info = json.loads(text1)
+            fallback_brand = info.get("brand", "Unknown").strip()
+            fallback_product = info.get("product_name", "Unknown").strip()
+
+            if fallback_brand and fallback_brand != "Unknown":
+                brand = fallback_brand
+            if fallback_product and fallback_product != "Unknown":
+                product_name = fallback_product
+
+            print(f"[analyzer] Gemini Fallback Identified: Brand='{brand}', Product='{product_name}'")
+
+        except Exception as e:
+            print(f"[analyzer] Gemini Fallback identification failed: {e}")
+    else:
+        print("[analyzer] GEMINI FALLBACK USED: NO (Accepted high-confidence OCR identification)")
+
+    print("==================================================")
 
     # ─────────────────────────────────────────
-    # STEP 1: Identify product name and brand
+    # STEP 2: Database-First Cache Lookup
     # ─────────────────────────────────────────
-    step1_prompt = """
-    Look at this product image and identify its name and brand.
-    Return ONLY a JSON object with this exact format:
-    {
-        "product_name": "Name of the product or 'Unknown'",
-        "brand": "Brand name or 'Unknown'"
-    }
-    """
-    
-    product_name = "Unknown"
-    brand = "Unknown"
-    
-    try:
-        text1, _ = _generate_with_fallback(step1_prompt, image)
-        info = json.loads(text1)
-        product_name = info.get("product_name", "Unknown")
-        brand = info.get("brand", "Unknown")
-        print(f"[analyzer] Identified Product: {brand} - {product_name}")
-    except Exception as e:
-        print(f"[analyzer] Step 1 failed to identify product: {e}. Proceeding without search.")
-        # We proceed anyway, using image as fallback
+    if brand != "Unknown" and product_name not in ["", "Unknown"]:
+        cached_result = find_product_in_db(brand, product_name)
+        if cached_result:
+            print(f"[analyzer] CACHE HIT: Returning stored database analysis for '{brand}' - '{product_name}' (Bypassing SerpApi & Step 3 Gemini)")
+            return cached_result
+
+    print(f"[analyzer] CACHE MISS: Product '{brand}' - '{product_name}' not in DB. Proceeding with SerpApi + Gemini analysis.")
 
     # ─────────────────────────────────────────
-    # STEP 2: Web Search for Ingredients
+    # STEP 3: Web Search for Ingredients
     # ─────────────────────────────────────────
     search_text = ""
     if product_name != "Unknown":
-        query = f"{brand} {product_name} ingredients full list".strip()
+        query = f"{brand} {product_name} ingredients price in India INR buy".strip()
         search_text = search_serpapi(query)
 
     # ─────────────────────────────────────────
-    # STEP 3: Final JSON Generation
+    # STEP 4: Final JSON Generation
     # ─────────────────────────────────────────
-    step3_prompt = f"""
+    step4_prompt = f"""
 You are an expert skincare and cosmetic product advisor.
 
 I am providing an image of a product.
-{f'I have also searched the web for its ingredients. Here is some text from the web:\\n{search_text}\\n' if search_text else ''}
+{f'I have also searched the web for its ingredients and pricing in India. Here is some text from the web:\\n{search_text}\\n' if search_text else ''}
 
 Return ONLY valid JSON.
 
@@ -222,6 +289,11 @@ Return ONLY valid JSON.
   "overall_rating": 0,
   "buy_recommendation": "Yes | Maybe | No",
   "quick_summary": "",
+  "price_info": {{
+    "estimated_price": "₹...",
+    "budget_category": "Budget Friendly | Mid-Range | Luxury",
+    "value_verdict": ""
+  }},
   "best_for": [],
   "not_recommended_for": [],
   "pros": [],
@@ -274,27 +346,40 @@ Return ONLY valid JSON.
 }}
 
 Rules:
-1. Use the provided web text for the ingredient list if available. Otherwise, read the ingredients directly visible in the image.
+1. CRITICAL: You MUST list EVERY SINGLE INGREDIENT in the 'ingredients' array in full sequence as found on the product label or INCI web text. DO NOT abbreviate, truncate, skip, or summarize the ingredient list. List all ingredients individually (even if there are 20, 30, or 50+ ingredients).
 2. Never invent ingredients.
 3. Explain everything in simple language suitable for a teenager.
 4. Avoid scientific or medical jargon unless absolutely necessary.
 5. Focus on helping the user decide whether the product is right for them.
-6. For every harmful ingredient, explain:
-   - Why it may be a concern.
-   - Which skin types should avoid it.
+6. For every harmful ingredient, explain why it may be a concern and which skin types should avoid it.
 7. For every beneficial ingredient, explain what it does in one short sentence.
 8. The quick_summary must be 2–3 simple sentences.
-9. The final_verdict must be short, friendly, and easy to understand.
+9. Estimate price in Indian Rupees (₹). Format estimated_price using '₹' (e.g. "₹299 - ₹450"). Categorize into budget_category: "Budget Friendly" (< ₹500), "Mid-Range" (₹500 - ₹1,500), or "Luxury" (> ₹1,500).
 10. Overall rating must be between 0 and 10.
 11. Confidence must be between 0 and 100.
 12. Return ONLY JSON.
 """
     
-    text3, final_model = _generate_with_fallback(step3_prompt, image)
+    text3, final_model = _generate_with_fallback(step4_prompt, best_variant_image)
     
     try:
         result = json.loads(text3)
         print(f"[analyzer] Success with final model: {final_model}")
+
+        # Ensure brand and product_name are assigned if missing in result
+        if not result.get("brand") or result.get("brand") == "Unknown":
+            if brand and brand != "Unknown":
+                result["brand"] = brand
+        if not result.get("product_name") or result.get("product_name") == "Unknown":
+            if product_name and product_name != "Unknown":
+                result["product_name"] = product_name
+
+        # Save valid result to DB cache
+        if save_product_to_db(result):
+            print(f"[analyzer] DB SAVE SUCCESS: Stored '{result.get('brand')}' - '{result.get('product_name')}' to DB cache.")
+        else:
+            print("[analyzer] DB SAVE SKIPPED: Result invalid or missing brand/product_name.")
+
         return result
     except json.JSONDecodeError:
         raise Exception(f"Gemini did not return valid JSON.\n\nResponse:\n{text3}")

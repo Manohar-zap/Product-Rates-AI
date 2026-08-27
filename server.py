@@ -40,10 +40,12 @@ def analyze():
 
     try:
         image_bytes = file.read()
+        print(f"[server] Received image analysis request: filename='{file.filename}', bytes={len(image_bytes)}")
         result = analyze_product(image_bytes)
         return jsonify(result), 200
 
     except Exception as e:
+        print(f"[server] Error analyzing product image: {e}")
         return jsonify({"error": str(e)}), 500
 
 
@@ -118,7 +120,7 @@ def search_product():
 # ─────────────────────────────────────────
 @app.route("/api/analyze-by-name", methods=["POST"])
 def analyze_by_name():
-    data = request.get_json()
+    data = request.get_json() or {}
     product_name = data.get("product_name", "").strip()
     brand = data.get("brand", "").strip()
 
@@ -126,11 +128,21 @@ def analyze_by_name():
         return jsonify({"error": "No product name provided"}), 400
 
     try:
+        from db import find_product_in_db, save_product_to_db
+
+        # Step 0: Check Supabase / DB FIRST
+        cached_result = find_product_in_db(brand, product_name)
+        if cached_result:
+            print(f"[server] DB CACHE HIT for analyze-by-name: '{brand}' - '{product_name}'")
+            return jsonify(cached_result), 200
+
+        print(f"[server] DB CACHE MISS for analyze-by-name: '{brand}' - '{product_name}'. Running SerpApi + Gemini.")
+
         from analyzer import search_serpapi, _generate_with_fallback
         import json
 
-        # Step 1: Search for ingredients using SerpApi
-        query = f"{brand} {product_name} full ingredients INCI list".strip()
+        # Step 1: Search for ingredients & pricing in India (INR) using SerpApi
+        query = f"{brand} {product_name} ingredients price in India INR buy".strip()
         search_text = search_serpapi(query)
 
         # Step 2: Generate full analysis using Gemini (text-only, no image)
@@ -139,9 +151,9 @@ You are an expert skincare and cosmetic product advisor.
 
 Product Name: {product_name}
 Brand: {brand}
-{f"Web search results for ingredients:\\n{search_text}" if search_text else ""}
+{f"Web search results for ingredients and pricing in India:\\n{search_text}" if search_text else ""}
 
-Based on the above, provide a comprehensive ingredient analysis.
+Based on the above, provide a comprehensive ingredient and price analysis.
 Return ONLY valid JSON in this exact format:
 
 {{
@@ -151,6 +163,11 @@ Return ONLY valid JSON in this exact format:
   "overall_rating": 0,
   "buy_recommendation": "Yes | Maybe | No",
   "quick_summary": "",
+  "price_info": {{
+    "estimated_price": "₹...",
+    "budget_category": "Budget Friendly | Mid-Range | Luxury",
+    "value_verdict": ""
+  }},
   "best_for": [],
   "not_recommended_for": [],
   "pros": [],
@@ -171,17 +188,32 @@ Return ONLY valid JSON in this exact format:
 }}
 
 Rules:
-1. Use web search results for accurate ingredients. Never invent ingredients.
+1. CRITICAL: You MUST list EVERY SINGLE INGREDIENT in the 'ingredients' array in full sequence as found in the INCI web text. DO NOT abbreviate, truncate, skip, or summarize. List all ingredients individually (even if there are 20, 30, or 50+ ingredients). Never invent ingredients.
 2. Explain everything in simple language.
-3. Return ONLY JSON.
+3. Estimate price in Indian Rupees (₹). Format estimated_price using '₹' (e.g. "₹299 - ₹450"). Categorize budget_category: "Budget Friendly" (< ₹500), "Mid-Range" (₹500 - ₹1,500), or "Luxury" (> ₹1,500).
+4. Return ONLY JSON.
 """
         text, model = _generate_with_fallback(prompt, [prompt])
+        text = text.replace("```json", "").replace("```", "").strip()
         result = json.loads(text)
-        print(f"[server] analyze-by-name succeeded with {model}")
+
+        # Ensure brand and product_name are assigned
+        if not result.get("brand") or result.get("brand") == "Unknown":
+            if brand:
+                result["brand"] = brand
+        if not result.get("product_name") or result.get("product_name") == "Unknown":
+            if product_name:
+                result["product_name"] = product_name
+
+        # Save to DB cache
+        if save_product_to_db(result):
+            print(f"[server] DB SAVE SUCCESS for analyze-by-name: '{result.get('brand')}' - '{result.get('product_name')}'")
+
         return jsonify(result), 200
 
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        print(f"[server] Error in analyze_by_name: {e}")
+        return jsonify({"error": "Failed to analyze product by name."}), 500
 
 
 # ─────────────────────────────────────────

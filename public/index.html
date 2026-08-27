@@ -473,6 +473,33 @@
       </div>
 
       <div class="settings-section">
+        <div class="settings-section-title">Personal Skin Profile</div>
+        <div style="background:var(--clr-surface-2);border-radius:var(--r-lg);padding:var(--sp-4);border:1px solid var(--clr-border-soft)">
+          <div style="margin-bottom:var(--sp-4)">
+            <label style="font-size:var(--fs-xs);font-weight:700;color:var(--clr-text-secondary);text-transform:uppercase;letter-spacing:0.5px">Select Your Skin Type</label>
+            <div class="pill-grid" id="skin-type-pills" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+              <button type="button" class="pill-btn active" data-value="sensitive" onclick="SkinProfileUI.selectType('sensitive')">🌸 Sensitive</button>
+              <button type="button" class="pill-btn" data-value="oily" onclick="SkinProfileUI.selectType('oily')">💧 Oily</button>
+              <button type="button" class="pill-btn" data-value="dry" onclick="SkinProfileUI.selectType('dry')">🌵 Dry</button>
+              <button type="button" class="pill-btn" data-value="combination" onclick="SkinProfileUI.selectType('combination')">⚖️ Combination</button>
+              <button type="button" class="pill-btn" data-value="normal" onclick="SkinProfileUI.selectType('normal')">✨ Normal</button>
+              <button type="button" class="pill-btn" data-value="acne_prone" onclick="SkinProfileUI.selectType('acne_prone')">🩹 Acne Prone</button>
+            </div>
+          </div>
+          <div>
+            <label style="font-size:var(--fs-xs);font-weight:700;color:var(--clr-text-secondary);text-transform:uppercase;letter-spacing:0.5px">Primary Concern</label>
+            <div class="pill-grid" id="skin-concern-pills" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+              <button type="button" class="pill-btn active" data-value="acne" onclick="SkinProfileUI.selectConcern('acne')">🎯 Acne & Breakouts</button>
+              <button type="button" class="pill-btn" data-value="hyperpigmentation" onclick="SkinProfileUI.selectConcern('hyperpigmentation')">🌟 Dark Spots</button>
+              <button type="button" class="pill-btn" data-value="redness" onclick="SkinProfileUI.selectConcern('redness')">🌹 Redness</button>
+              <button type="button" class="pill-btn" data-value="dryness" onclick="SkinProfileUI.selectConcern('dryness')">💧 Dryness</button>
+              <button type="button" class="pill-btn" data-value="aging" onclick="SkinProfileUI.selectConcern('aging')">⏳ Anti-Aging</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
         <div class="settings-section-title">Appearance</div>
         <div class="settings-list">
           <div class="settings-item">

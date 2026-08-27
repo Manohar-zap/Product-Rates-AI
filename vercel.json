@@ -4,12 +4,28 @@
     {
       "src": "api/analyze.py",
       "use": "@vercel/python"
+    },
+    {
+      "src": "api/analyze_by_name.py",
+      "use": "@vercel/python"
+    },
+    {
+      "src": "api/search_product.py",
+      "use": "@vercel/python"
     }
   ],
   "routes": [
     {
       "src": "/api/analyze",
       "dest": "/api/analyze.py"
+    },
+    {
+      "src": "/api/analyze-by-name",
+      "dest": "/api/analyze_by_name.py"
+    },
+    {
+      "src": "/api/search-product",
+      "dest": "/api/search_product.py"
     },
     {
       "src": "/",

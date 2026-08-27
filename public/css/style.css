@@ -1198,6 +1198,31 @@ svg { flex-shrink: 0; }
   flex-shrink: 0;
 }
 
+/* Profile Pill Buttons */
+.pill-btn {
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--clr-border-soft);
+  background: var(--clr-surface-1);
+  color: var(--clr-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pill-btn:hover {
+  border-color: var(--clr-primary);
+  color: var(--clr-primary);
+}
+
+.pill-btn.active {
+  background: var(--clr-primary);
+  color: #ffffff;
+  border-color: var(--clr-primary);
+  box-shadow: 0 2px 8px rgba(45, 106, 79, 0.25);
+}
+
 /* ══════════════════════════════════════
    12. INGREDIENT DETAIL PAGE
 ══════════════════════════════════════ */

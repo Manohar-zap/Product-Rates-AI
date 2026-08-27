@@ -113,6 +113,19 @@ const Storage = {
   KEY_HISTORY: 'prai_history',
   KEY_THEME:   'prai_theme',
   KEY_NOTIFICATION_SOUND: 'prai_notification_sound',
+  KEY_SKIN_PROFILE: 'prai_skin_profile',
+
+  getSkinProfile() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEY_SKIN_PROFILE) || '{"skinType":"sensitive","concern":"acne"}');
+    } catch {
+      return { skinType: 'sensitive', concern: 'acne' };
+    }
+  },
+
+  saveSkinProfile(profile) {
+    localStorage.setItem(this.KEY_SKIN_PROFILE, JSON.stringify(profile));
+  },
 
   getHistory() {
     try { return JSON.parse(localStorage.getItem(this.KEY_HISTORY) || '[]'); }
@@ -120,7 +133,25 @@ const Storage = {
   },
 
   saveHistory(items) {
-    localStorage.setItem(this.KEY_HISTORY, JSON.stringify(items));
+    const sanitized = items.map(item => {
+      const cleanItem = { ...item };
+      // Strip large Base64 images to prevent localStorage QuotaExceededError
+      if (cleanItem.imageDataUrl && (cleanItem.imageDataUrl.startsWith('data:') || cleanItem.imageDataUrl.length > 1000)) {
+        cleanItem.imageDataUrl = null;
+      }
+      if (cleanItem.fullData) {
+        cleanItem.fullData = { ...cleanItem.fullData };
+        if (cleanItem.fullData.imageDataUrl && (cleanItem.fullData.imageDataUrl.startsWith('data:') || cleanItem.fullData.imageDataUrl.length > 1000)) {
+          cleanItem.fullData.imageDataUrl = null;
+        }
+      }
+      return cleanItem;
+    });
+    try {
+      localStorage.setItem(this.KEY_HISTORY, JSON.stringify(sanitized));
+    } catch (e) {
+      console.warn('Failed to save history to localStorage:', e);
+    }
   },
 
   addScan(scan) {
@@ -446,6 +477,8 @@ const UploadModal = {
       const data = await API.analyze(file);
       State.currentAnalysis = data;
 
+      const thumbnail = await H.createThumbnail(State.uploadedImageDataUrl);
+
       // Save to history
       Storage.addScan({
         id: Date.now(),
@@ -453,6 +486,7 @@ const UploadModal = {
         brand: data.brand || '',
         overall_rating: data.overall_rating,
         imageDataUrl: State.uploadedImageDataUrl,
+        thumbnailDataUrl: thumbnail,
         date: new Date().toISOString(),
         fullData: data
       });
@@ -474,6 +508,41 @@ const UploadModal = {
 // HELPERS
 // ─────────────────────────────────────────────────────────────
 const H = {
+  createThumbnail(src, maxWidth = 80, maxHeight = 80) {
+    return new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const img = new Image();
+      img.crossOrigin = 'Anonymous';
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = Math.round((width * maxHeight) / height);
+              height = maxHeight;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.6));
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  },
+
   score(rating) {
     // rating is 0-10, display as /100
     return Math.round((rating || 0) * 10);
@@ -672,8 +741,9 @@ const Pages = {
       const score = H.score(item.overall_rating);
       const color = H.scoreColor(score);
       const label = H.scoreLabel(score);
-      const thumb = item.imageDataUrl
-        ? `<img src="${item.imageDataUrl}" alt="${H.escHtml(item.product_name)}" style="width:100%;height:100%;object-fit:cover;">`
+      const thumbUrl = item.thumbnailDataUrl || item.imageDataUrl;
+      const thumb = thumbUrl
+        ? `<img src="${thumbUrl}" alt="${H.escHtml(item.product_name)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--r-md)">`
         : `<span style="font-size:22px">🧴</span>`;
 
       return `
@@ -702,6 +772,13 @@ const Pages = {
     const recClass = H.recClass(d.buy_recommendation);
     const recIcon = H.recIcon(d.buy_recommendation);
 
+    const profile = Storage.getSkinProfile();
+    const personalMatch = computePersonalMatchScore(d, profile);
+    const routineConflicts = checkRoutineConflicts(d);
+
+    const priceCategory = d.price_info?.budget_category || 'Mid-Range';
+    const estimatedPrice = d.price_info?.estimated_price || '';
+
     const imgHtml = State.uploadedImageDataUrl
       ? `<img src="${State.uploadedImageDataUrl}" alt="${H.escHtml(d.product_name)}">`
       : `<span style="font-size:48px">🧴</span>`;
@@ -715,9 +792,25 @@ const Pages = {
         <div class="overview-name">${H.escHtml(d.product_name || 'Unknown Product')}</div>
         <div class="overview-brand">${H.escHtml(d.brand || '')} ${d.category ? `· ${H.escHtml(d.category)}` : ''}</div>
         <div class="overview-tags">
-          ${(d.best_for || []).slice(0, 3).map(t => `<span class="chip">${H.escHtml(t)}</span>`).join('')}
+          <span class="chip" style="background:var(--clr-surface-2);color:var(--clr-primary);font-weight:700">💰 ${H.escHtml(priceCategory)}${estimatedPrice ? ` (${H.escHtml(estimatedPrice)})` : ''}</span>
+          ${(d.best_for || []).slice(0, 2).map(t => `<span class="chip">${H.escHtml(t)}</span>`).join('')}
         </div>
       </div>
+
+      <!-- Personal Skin Profile Match Banner -->
+      <div style="margin:0 var(--sp-5) var(--sp-4);background:var(--clr-surface-2);border-radius:var(--r-lg);padding:var(--sp-4);border:1px solid var(--clr-border-soft);display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-size:var(--fs-xs);font-weight:700;color:var(--clr-text-tertiary);text-transform:uppercase;letter-spacing:0.5px">Personal Skin Match</div>
+          <div style="font-size:var(--fs-base);font-weight:800;color:var(--clr-primary);margin-top:2px">✨ ${personalMatch.score}% Match — ${personalMatch.label}</div>
+          <div style="font-size:var(--fs-xs);color:var(--clr-text-secondary);margin-top:2px">Customized for your ${profile.skinType} skin profile</div>
+        </div>
+      </div>
+
+      ${routineConflicts.length > 0 ? `
+      <div style="margin:0 var(--sp-5) var(--sp-4);background:#FFFBEB;border-radius:var(--r-lg);padding:var(--sp-4);border:1px solid #FCD34D;color:#92400E">
+        <div style="font-weight:800;font-size:var(--fs-sm);margin-bottom:2px">⚠️ Routine Conflict Caution</div>
+        <div style="font-size:var(--fs-xs);line-height:1.5">${H.escHtml(routineConflicts[0])}</div>
+      </div>` : ''}
 
       <div class="score-ring-container">
         ${H.makeSVGRing(score, color)}
@@ -744,7 +837,7 @@ const Pages = {
         <div class="flex flex-wrap gap-2">${heroIngredients}</div>
       </div>` : ''}
 
-      <div class="px-5">
+      <div class="px-5 mb-4">
         <button class="btn btn-primary btn-full btn-lg" onclick="Router.goAnalysis('ingredients')">
           View Full Analysis →
         </button>
@@ -1071,31 +1164,50 @@ const Pages = {
   renderHistory(filter = 'all') {
     const history = Storage.getHistory();
     const container = document.getElementById('history-list');
+    const filterBar = document.getElementById('history-filter-bar');
     if (!container) return;
 
-    const filtered = history.filter(item => {
-      const score = H.score(item.overall_rating);
-      if (filter === 'all') return true;
-      if (filter === 'good')    return score >= 70;
-      if (filter === 'average') return score >= 40 && score < 70;
-      if (filter === 'poor')    return score < 40;
-      return true;
-    });
+    const filterCategories = [
+      { key: 'all', label: 'All' },
+      { key: 'cleanser', label: 'Cleansers' },
+      { key: 'moisturizer', label: 'Moisturizers' },
+      { key: 'serum', label: 'Serums' },
+      { key: 'sunscreen', label: 'Sunscreens' },
+      { key: 'budget', label: '💰 Budget' },
+      { key: 'luxury', label: '💎 Luxury' }
+    ];
 
-    const filterBar = ['all', 'good', 'average', 'poor'].map(f => `
-      <span class="chip ${filter === f ? 'active' : ''}"
-            onclick="Pages.renderHistory('${f}')">
-        ${f.charAt(0).toUpperCase() + f.slice(1)}
-      </span>`).join('');
+    if (filterBar) {
+      filterBar.innerHTML = filterCategories.map(cat => `
+        <span class="chip ${filter === cat.key ? 'active' : ''}" onclick="Pages.renderHistory('${cat.key}')">
+          ${cat.label}
+        </span>
+      `).join('');
+    }
 
-    document.getElementById('history-filter-bar').innerHTML = filterBar;
+    let filtered = history;
+    if (filter !== 'all') {
+      filtered = history.filter(item => {
+        const cat = (item.fullData?.category || item.category || '').toLowerCase();
+        const tier = (item.fullData?.price_info?.budget_category || '').toLowerCase();
+        const name = (item.product_name || '').toLowerCase();
+
+        if (filter === 'cleanser') return cat.includes('cleanse') || name.includes('cleanse') || name.includes('wash');
+        if (filter === 'moisturizer') return cat.includes('moistur') || cat.includes('cream') || name.includes('cream') || name.includes('lotion');
+        if (filter === 'serum') return cat.includes('serum') || name.includes('serum');
+        if (filter === 'sunscreen') return cat.includes('sun') || cat.includes('spf') || name.includes('sun') || name.includes('spf');
+        if (filter === 'budget') return tier.includes('budget');
+        if (filter === 'luxury') return tier.includes('luxury');
+        return true;
+      });
+    }
 
     if (filtered.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <div class="empty-icon">🧴</div>
-          <div class="empty-title">No scans yet</div>
-          <div class="empty-sub">Scan a product to see your history here</div>
+          <div class="empty-icon">📂</div>
+          <div class="empty-title">No matching scans</div>
+          <div class="empty-sub">No saved scans found for this category filter.</div>
           <button class="btn btn-primary mt-4" onclick="UploadModal.open()">Scan Product</button>
         </div>`;
       return;
@@ -1105,8 +1217,9 @@ const Pages = {
       const score = H.score(item.overall_rating);
       const color = H.scoreColor(score);
       const label = H.scoreLabel(score);
-      const thumb = item.imageDataUrl
-        ? `<img src="${item.imageDataUrl}" alt="${H.escHtml(item.product_name)}" style="width:100%;height:100%;object-fit:cover;">`
+      const thumbUrl = item.thumbnailDataUrl || item.imageDataUrl;
+      const thumb = thumbUrl
+        ? `<img src="${thumbUrl}" alt="${H.escHtml(item.product_name)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--r-md)">`
         : `<span>🧴</span>`;
 
       return `
@@ -1325,12 +1438,15 @@ const SearchPage = {
       State.currentAnalysis = data;
       State.uploadedImageDataUrl = imageUrl || null;
 
+      const thumbnail = await H.createThumbnail(imageUrl);
+
       Storage.addScan({
         id: Date.now(),
         product_name: data.product_name || productName || 'Unknown Product',
         brand: data.brand || brand || '',
         overall_rating: data.overall_rating,
         imageDataUrl: imageUrl || null,
+        thumbnailDataUrl: thumbnail,
         date: new Date().toISOString(),
         fullData: data
       });
@@ -1784,11 +1900,129 @@ const ExploreAPI = {
 };
 
 // ─────────────────────────────────────────────────────────────
+// SKIN PROFILE & ADVANCED HELPER MODULES
+// ─────────────────────────────────────────────────────────────
+function computePersonalMatchScore(d, profile) {
+  if (!d) return { score: 85, label: 'Good Match', reasons: [] };
+
+  const rawRating = Number(d.overall_rating || 0);
+  const productScore = rawRating <= 10 ? Math.round(rawRating * 10) : Math.min(100, Math.round(rawRating));
+
+  const st = (profile.skinType || 'sensitive').toLowerCase();
+  const concern = (profile.concern || 'acne').toLowerCase();
+  const skinMap = d.skin_types || {};
+  let reasons = [];
+
+  let matchScore = productScore;
+
+  // Evaluate compatibility with user's specific skin type
+  const userTypeRating = (skinMap[st] || '').toLowerCase();
+  if (userTypeRating.includes('best') || userTypeRating.includes('great') || userTypeRating.includes('excellent') || userTypeRating.includes('good')) {
+    matchScore += 5;
+    reasons.push(`Formulated well for ${profile.skinType} skin`);
+  } else if (userTypeRating.includes('avoid') || userTypeRating.includes('caution') || userTypeRating.includes('not recommended') || userTypeRating.includes('poor')) {
+    matchScore -= 20;
+    reasons.push(`Contains ingredients that may irritate ${profile.skinType} skin`);
+  }
+
+  // Evaluate compatibility with user's concern
+  const notRec = (d.not_recommended_for || []).map(x => String(x).toLowerCase());
+  if (notRec.some(x => x.includes(concern) || x.includes(st))) {
+    matchScore -= 15;
+    reasons.push(`Not recommended for ${concern}`);
+  }
+
+  // Check irritating additives for sensitive or acne-prone skin
+  if (st === 'sensitive' || st === 'acne_prone' || concern === 'acne' || concern === 'redness') {
+    const contains = d.contains || {};
+    if (contains.fragrance) {
+      matchScore -= 10;
+      reasons.push('Contains fragrance which can irritate sensitive skin');
+    }
+    if (contains.drying_alcohol) {
+      matchScore -= 10;
+      reasons.push('Contains drying alcohol');
+    }
+  }
+
+  // CAP CONSTRAINT: Match score cannot exceed productScore + 5
+  // e.g. 50/100 product rating caps personal match at <= 55%
+  const finalScore = Math.max(10, Math.min(Math.min(99, productScore + 5), matchScore));
+
+  let matchLabel = 'Good Match';
+  if (finalScore >= 85) matchLabel = 'Excellent Match';
+  else if (finalScore >= 70) matchLabel = 'Good Match';
+  else if (finalScore >= 55) matchLabel = 'Fair Match';
+  else matchLabel = 'Caution for Your Profile';
+
+  return { score: finalScore, label: matchLabel, reasons };
+}
+
+function checkRoutineConflicts(d) {
+  if (!d || !d.ingredients) return [];
+  const ings = (d.ingredients || []).map(i => (i.name || '').toLowerCase());
+  const conflicts = [];
+
+  const hasRetinol = ings.some(i => i.includes('retinol') || i.includes('tretinoin') || i.includes('adapalene'));
+  const hasAHA_BHA = ings.some(i => i.includes('salicylic') || i.includes('glycolic') || i.includes('lactic') || i.includes('exfoliat'));
+  const hasVitC = ings.some(i => i.includes('ascorbic') || i.includes('vitamin c'));
+
+  if (hasRetinol && hasAHA_BHA) {
+    conflicts.push('Contains Retinoids + BHA/AHA exfoliants. Avoid using simultaneously in the same routine to prevent skin barrier damage.');
+  }
+  if (hasVitC && hasAHA_BHA) {
+    conflicts.push('Contains Vitamin C + BHA/AHA exfoliants. Use Vitamin C in the morning (AM) and exfoliants at night (PM).');
+  }
+
+  return conflicts;
+}
+
+const SkinProfileUI = {
+  init() {
+    const profile = Storage.getSkinProfile();
+    this.selectType(profile.skinType || 'sensitive', false);
+    this.selectConcern(profile.concern || 'acne', false);
+  },
+
+  selectType(type, save = true) {
+    const grid = document.getElementById('skin-type-pills');
+    if (grid) {
+      grid.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.value === type);
+      });
+    }
+    if (save) this.save();
+  },
+
+  selectConcern(concern, save = true) {
+    const grid = document.getElementById('skin-concern-pills');
+    if (grid) {
+      grid.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.value === concern);
+      });
+    }
+    if (save) this.save();
+  },
+
+  save() {
+    const activeType = document.querySelector('#skin-type-pills .pill-btn.active')?.dataset.value || 'sensitive';
+    const activeConcern = document.querySelector('#skin-concern-pills .pill-btn.active')?.dataset.value || 'acne';
+    const profile = { skinType: activeType, concern: activeConcern };
+    Storage.saveSkinProfile(profile);
+    Toast.show('Skin Profile updated ✓');
+    if (State.currentPage === 'analysis') {
+      Pages.renderOverview();
+    }
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
 // INIT
 // ─────────────────────────────────────────────────────────────
 function init() {
   Theme.init();
   Notifications.init();
+  SkinProfileUI.init();
   State.history = Storage.getHistory();
   Pages.renderHome();
   initEvents();
