@@ -1525,37 +1525,19 @@ const ExploreAPI = {
       this.renderNaturalList(files, container);
 
     } else if (category === 'guides') {
-      // Combine skin + hair + concerns + routines as guide categories
       const skinFiles = await this.fetchList('skin');
       const hairFiles = await this.fetchList('hair');
       const concernFiles = await this.fetchList('concerns');
       const routineFiles = await this.fetchList('routines');
-      
-      container.innerHTML = '';
-      
-      const sections = [
-        { label: '🧬 Skin Types', files: skinFiles, folder: 'skin' },
-        { label: '⚠️ Skin Concerns', files: concernFiles, folder: 'concerns' },
-        { label: '📅 Routines', files: routineFiles, folder: 'routines' },
-        { label: '💇 Hair Care', files: hairFiles, folder: 'hair' },
+
+      this._guideSections = [
+        { id: 'skin', label: '🧬 Skin Types', files: skinFiles, folder: 'skin' },
+        { id: 'concerns', label: '⚠️ Skin Concerns', files: concernFiles, folder: 'concerns' },
+        { id: 'routines', label: '📅 Routines', files: routineFiles, folder: 'routines' },
+        { id: 'hair', label: '💇 Hair Care', files: hairFiles, folder: 'hair' },
       ];
 
-      sections.forEach(({ label, files, folder }) => {
-        if (!files || files.length === 0) return;
-        const sec = document.createElement('div');
-        sec.style.marginBottom = '8px';
-        sec.innerHTML = `<div style="font-size:13px;font-weight:700;color:var(--clr-text-tertiary);padding:12px 0 6px;text-transform:uppercase;letter-spacing:0.5px">${label}</div>`;
-        files.forEach(f => {
-          const name = this.prettyName(f);
-          const item = document.createElement('div');
-          item.className = 'cat-item';
-          item.innerHTML = `<div class="cat-icon" style="background:var(--clr-surface-2)">&#128214;</div><div class="cat-info"><div class="cat-title">${name}</div><div class="cat-sub">Tap to read guide</div></div><div class="cat-arrow">&rsaquo;</div>`;
-          item.style.cursor = 'pointer';
-          item.onclick = () => this.openKnowledgeDetail('guides', folder, f);
-          sec.appendChild(item);
-        });
-        container.appendChild(sec);
-      });
+      this.renderGuideList('all');
 
     } else if (category === 'routine') {
       const files = await this.fetchList('routines');
@@ -1570,6 +1552,174 @@ const ExploreAPI = {
         };
       });
     }
+  },
+
+  renderGuideList(activeFilter = 'all', btn = null) {
+    const container = document.getElementById('explore-guides-content');
+    const tabsContainer = document.getElementById('guides-tabs');
+    if (!container || !this._guideSections) return;
+
+    const filterTabs = [
+      { key: 'all', label: 'All' },
+      { key: 'skin', label: 'Skin Types 🧬' },
+      { key: 'concerns', label: 'Concerns ⚠️' },
+      { key: 'routines', label: 'Routines 📅' },
+      { key: 'hair', label: 'Hair Care 💇' },
+    ];
+
+    if (tabsContainer) {
+      tabsContainer.innerHTML = filterTabs.map(t => `
+        <button class="et-tab ${activeFilter === t.key ? 'active' : ''}" onclick="ExploreAPI.renderGuideList('${t.key}', this)">
+          ${t.label}
+        </button>
+      `).join('');
+    }
+
+    let sectionsToRender = this._guideSections;
+    if (activeFilter !== 'all') {
+      sectionsToRender = this._guideSections.filter(s => s.id === activeFilter);
+    }
+
+    let html = '';
+
+    sectionsToRender.forEach(({ label, files, folder }) => {
+      if (!files || files.length === 0) return;
+
+      html += `<div style="margin-bottom:var(--sp-4)">`;
+      html += `<div style="font-size:12px;font-weight:800;color:var(--clr-text-tertiary);padding:8px 0 6px;text-transform:uppercase;letter-spacing:0.8px">${label}</div>`;
+
+      files.forEach(f => {
+        const svgIllustration = this.getGuideSVG(folder, f);
+        const name = this.prettyName(f);
+        const sub = this.getGuideSub(folder, f);
+
+        html += `
+          <div class="cat-item" style="cursor:pointer;margin-bottom:10px;padding:12px" onclick="ExploreAPI.openKnowledgeDetail('guides', '${folder}', '${f}')">
+            <div style="flex-shrink:0;width:52px;height:52px;display:flex;align-items:center;justify-content:center;background:var(--clr-surface-2);border-radius:12px">
+              ${svgIllustration}
+            </div>
+            <div class="cat-info" style="margin-left:12px">
+              <div class="cat-title" style="font-size:15px;font-weight:700">${H.escHtml(name)}</div>
+              <div class="cat-sub" style="font-size:12px">${H.escHtml(sub)}</div>
+            </div>
+            <div class="cat-arrow">&rsaquo;</div>
+          </div>`;
+      });
+
+      html += `</div>`;
+    });
+
+    container.innerHTML = html;
+  },
+
+  getGuideSub(folder, fileName) {
+    const fn = String(fileName || '').toLowerCase();
+    if (folder === 'skin') return 'Dermatologist guide, symptoms & ingredient suitability';
+    if (folder === 'concerns') return 'Root cause, ingredients to use & ingredients to avoid';
+    if (folder === 'routines') return 'Step-by-step AM/PM skincare routine & product guide';
+    if (folder === 'hair') return 'Hair & scalp care tips, beneficial oils & routine';
+    return 'Tap to read full guide';
+  },
+
+  getGuideSVG(folder, fileName) {
+    const fn = String(fileName || '').toLowerCase();
+
+    // Sensitive Skin
+    if (fn.includes('sensitive')) {
+      return `
+        <svg width="44" height="44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+          <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+          <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <rect x="35" y="32" width="30" height="5" rx="2" fill="#FCA5A5" fill-opacity="0.8"/>
+          <ellipse cx="36" cy="54" rx="8" ry="4" fill="#FCA5A5" fill-opacity="0.8"/>
+          <ellipse cx="64" cy="54" rx="8" ry="4" fill="#FCA5A5" fill-opacity="0.8"/>
+          <ellipse cx="50" cy="68" rx="5" ry="2.5" fill="#FCA5A5" fill-opacity="0.8"/>
+          <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+          <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+          <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // Oily Skin
+    if (fn.includes('oily')) {
+      return `
+        <svg width="44" height="44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+          <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+          <path d="M29 48C29 36 37 28 50 28C63 28 71 36 71 48C71 60 63 73 50 73C37 73 29 60 29 48Z" fill="#FDE047" fill-opacity="0.6"/>
+          <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <circle cx="35" cy="44" r="2.5" fill="#FFFFFF"/>
+          <circle cx="65" cy="44" r="2.5" fill="#FFFFFF"/>
+          <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+          <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+          <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // Dry Skin
+    if (fn.includes('dry')) {
+      return `
+        <svg width="44" height="44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+          <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+          <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <path d="M33 54L38 58L36 62 M38 58L42 56" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>
+          <path d="M62 55L66 59L64 63" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+          <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+          <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // Combination Skin
+    if (fn.includes('combination')) {
+      return `
+        <svg width="44" height="44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+          <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+          <path d="M33 36H67V42H55V59H45V42H33V36Z" fill="#FDE047" fill-opacity="0.7" stroke="#CA8A04" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+          <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+          <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // Acne / Blemishes
+    if (fn.includes('acne') || fn.includes('blackhead') || fn.includes('whitehead')) {
+      return `
+        <svg width="44" height="44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+          <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+          <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <circle cx="35" cy="52" r="2.5" fill="#EF4444"/>
+          <circle cx="38" cy="58" r="2" fill="#EF4444"/>
+          <circle cx="63" cy="50" r="2.5" fill="#EF4444"/>
+          <circle cx="60" cy="56" r="2" fill="#EF4444"/>
+          <circle cx="48" cy="35" r="2" fill="#EF4444"/>
+          <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+          <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+          <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // Default Normal Face SVG
+    return `
+      <svg width="44" height="44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="50" cy="18" r="12" fill="#1E293B"/>
+        <path d="M26 48C26 34.7 36.7 24 50 24C63.3 24 74 34.7 74 48C74 61.3 63.3 76 50 76C36.7 76 26 61.3 26 48Z" fill="#FFF7ED" stroke="#1E293B" stroke-width="3"/>
+        <path d="M26 40C26 31 36.7 24 50 24C63.3 24 74 31 74 40" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+        <circle cx="41" cy="48" r="3" fill="#1E293B"/>
+        <circle cx="59" cy="48" r="3" fill="#1E293B"/>
+        <path d="M50 51V57" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M44 63C44 63 47 66 50 66C53 66 56 63 56 63" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>`;
   },
 
   filterNatural(type, btn) {
